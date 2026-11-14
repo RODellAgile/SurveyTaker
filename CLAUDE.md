@@ -31,6 +31,55 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 - Fix "Other" detection (starts-with, not exact match). Group surveys: `surveys.GroupSurvey = 1` → ask respondent count first (`UpdateK2GrpCnt`), each integer answer ≤ `k2grpcnt` server-side; the old 6/55/110/471 exact-sum check is deprecated (see db/README.md). English + Spanish via resource files. WCAG 2.2 AA, mobile-first, branding tokens per handoff §3.
 - UI – **[DECIDED 2026-10-08]**: Agile-Ed team uses Blazor Server + Telerik UI for Blazor + Bootstrap. SurveyTaker uses **Bootstrap + plain HTML form controls**, Project Tomorrow tokens layered on Bootstrap variables, **no Telerik** (survey inputs don't need it; most Telerik Blazor components require interactivity). Stays **static SSR**, not Server mode (phones on flaky networks; stateless rule). Server mode + Telerik are fine for the later admin site.
 
+## 2026-11-13 (Friday night): deploy and secrets changed
+
+- **Package `publish/update-2026-11-13` deployed by Bob** (adds Development surveys; off in production because `Survey__DevelopmentSurveys` is not set on the server). 39 tests pass.
+- **`Survey__LinkKey` changed** (surveys not open yet, so only test takes lost their resume links). Changing it again mid-season breaks every in-progress respondent's resume link: do it only between seasons or before surveys open.
+- **`speakup_surveytaker` SQL password changed** (`ALTER LOGIN` on DBEINFOPT\SQL2019, both connection strings in the server's web.config updated). Only SurveyTaker uses that login; SpeakupAdmin uses `speakup_admin`, Speakup Results `speakup_results`, legacy speakup2026 `speakup`.
+- Bob tested after the restart: working.
+- **Survey titles "Speakup 2025" stay as they are (Bob, 2026-11-13):** historically correct, so no longer a follow-up (51 of 78 active surveys in the local SurveyBank copy).
+- Server web.config is `F:\inetpub\Speakup\web.config`; settings are environment variables with `__` for `:` (e.g. `Survey__LinkKey`, `ConnectionStrings__Speakup`, `ConnectionStrings__SurveyBank`).
+
+## 2026-11-15: Decisions for the next phase (question settings, scope)
+
+_From the Cowork planning chat. Tags: **[DECIDED]** Bob or the Speak Up staff said so. **[PROPOSED]** suggestion, not yet confirmed. **[OPEN]** unresolved. Nothing here changes existing survey-taker behavior; it is context for the next phase._
+
+### Shared contract: optional question settings (SurveyTaker reads them, SpeakupAdmin writes them)
+
+The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so the builder and the survey taker must agree on one data contract. Keep this section identical in both repos' notes (or point both at one copy in the Claude Project).
+
+**Background.** The staff asked for new question capabilities (source: `source-docs/new-su-question-types-2026-11.md` in the Claude Project). Bob's view [DECIDED]: only ranking is a genuinely new question type; the other two are options on existing types. No survey can contain these yet because the builder cannot create them. Branching/skip logic is on hold [DECIDED].
+
+| Capability | Model | Data written by the survey taker |
+|---|---|---|
+| Required answer | Option on any type: `required` | no change |
+| Checkbox / checkboxother with a limit ("Select up to three") | Option on existing type: `max_selections` | no change (one SaveAnswer row per checked option) |
+| Checkbox grid with a limit per column ("up to three in each column") | Option on existing `likertgrid` (CHECK): per-column max | no change |
+| Ranking ("Rank your top three, 1 = highest") | New type, plus `rank_count` (3 in the example) | one SaveAnswer row per ranked option, **OptionValue = the rank (1, 2, 3)**; unranked options get **no row** (never a 0) |
+
+**[PROPOSED] How settings reach the survey taker.** Through the existing `GetSurveyToTake` result set (SurveyBank), read **by column name**; an absent column or NULL means the default (not required, no limit). Adding the column and updating the proc then switches the feature on with no survey-taker code change. **[OPEN]** Where the setting lives: `SurveyQuestions` vs `QuestionBank` (Bob thinks `SurveyQuestions`, uncertain), and the exact column names.
+
+**[PROPOSED] Survey taker design.** Question types resolve through one lookup (type → renderer + saver), so ranking is one added entry. Limits are enforced in the browser **and** on the server. An unsupported type must fail safely (clear log entry and a plain message), never a blank page or crash. `verticalgrid` is still unimplemented (no active questions; the old app would crash).
+
+**[PROPOSED] Release order.** The survey taker supports a setting **before** the builder lets staff enable it. Order of delivery after launch: `required`, then `max_selections`, then the per-column grid limit, then ranking.
+
+**Open questions for the staff** (unanswered as of 2026-11-15):
+1. Which survey needs these, and when does it open?
+2. Does "Other (please specify)" count toward "up to three"?
+3. Are "I do not think it is important" and "I do not need help" exclusive (selecting one clears the others)?
+4. In the grid, does "Other (please specify)" get one text box for both columns or one per column, and must text be typed if it is checked?
+5. For ranking, must all ranks be filled, or may people rank fewer or skip?
+6. How should ranking results appear in reports?
+
+**Ranking results (reporting comes later; capture the data first) [DECIDED].** Bob expects a **weighted average ranking**, with frequency of response counting toward the weight. [PROPOSED] scoring from the stored rows: points = (rank_count − rank + 1) for each ranked option, 0 if unranked; report the total points, points divided by all respondents, the number of respondents who ranked the option first / second / third, and the share who put it in their top N. Ranking UI should be tap-to-rank or dropdown based (not drag-and-drop only) so it works on phones and with keyboards.
+
+### SurveyTaker decisions
+
+- **Staff decisions (via Bob, 2026-11-14/15) [DECIDED]:** survey link creation stays in the admin site for now (staff build the links and email them to districts); districts no longer retrieve/create links themselves; district sign-in and profile editing (profile and list of schools) belong to the results site, not the survey taker; branching is on hold.
+- **The shared question-settings contract above applies.** Do not build ranking, `max_selections`, or the per-column grid limit before launch; do keep the type lookup and the by-name optional settings so they can be added without rework. Do not guess column names; wait for the builder's schema.
+- **Ranking storage format is fixed [DECIDED direction]:** one row per ranked option, OptionValue = rank, no row for unranked options.
+- **Open items from the 2026-11-13 status report** still apply (link key and `speakup_surveytaker` password done 2026-11-13): set `stdoutLogEnabled="false"` on the server; review and run the test-row cleanup script (test organization 25669) after a backup; decide whether SIDstart, LookupBuilding and Register move over (last season's log: about 250, 500 and 210 entries); decide whether resuming only via the signed link is acceptable; test a Spanish survey before one is opened.
+
 ## 2026-11-11: Development surveys (for SpeakupAdmin Survey Building; off until the cutover)
 
 - **Setting `Survey:DevelopmentSurveys`** (false in production until the SurveyBank cutover; true in appsettings.Development.json) and `Survey:TestOrganizationId` (25669).
