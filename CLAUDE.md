@@ -123,7 +123,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 - **Live on speakup.tomorrow.org** (IIS site/pool "Speakup", No Managed Code, F:\inetpub\Speakup). Bob ran the smoke tests; Michelle and Sam test on 2026-10-09.
 - Production DB: GetOrganizationForSurvey + GetSchoolsForSurvey created; login speakup_surveytaker created. Settings live in the server's web.config environment variables (not in git; built from `publish/`, which is gitignored).
 - Follow-ups: change the speakup_surveytaker password if not done (it appeared in the session log); set stdoutLogEnabled="false"; clean up test rows (UseSurvey=0 or purge); SurveyBank titles still say "Speakup 2025"; Lawrence County (org 34245) admin password exposed in a session log, so reset it.
-- To redeploy: `dotnet publish src/SurveyTaker.Web -c Release -o publish/SurveyTaker`, then copy everything EXCEPT web.config (the server's has the secrets) and appsettings.Development.json. **Stop the "Speakup" app pool first** (only that pool), copy, then start it: app_offline.htm alone left a file locked (Bob, 2026-10-15).
+- To redeploy: `dotnet publish src/SurveyTaker.Web -c Release -o publish/update-YYYY-MM-DD`, delete that folder's web.config and appsettings.Development.json, then copy the folder: never a web.config (the server's has the secrets) or appsettings.Development.json. The first-install template is `publish/SurveyTaker/web.config.original` (renamed 2026-11-15 after SpeakupAdmin's server web.config was overwritten by copying a whole first-install folder). **Stop the "Speakup" app pool first** (only that pool), copy, then start it: app_offline.htm alone left a file locked (Bob, 2026-10-15).
 
 ## Status (2026-10-08, evening)
 
