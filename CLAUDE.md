@@ -31,6 +31,12 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 - Fix "Other" detection (starts-with, not exact match). Group surveys: `surveys.GroupSurvey = 1` → ask respondent count first (`UpdateK2GrpCnt`), each integer answer ≤ `k2grpcnt` server-side; the old 6/55/110/471 exact-sum check is deprecated (see db/README.md). English + Spanish via resource files. WCAG 2.2 AA, mobile-first, branding tokens per handoff §3.
 - UI – **[DECIDED 2026-10-08]**: Agile-Ed team uses Blazor Server + Telerik UI for Blazor + Bootstrap. SurveyTaker uses **Bootstrap + plain HTML form controls**, Project Tomorrow tokens layered on Bootstrap variables, **no Telerik** (survey inputs don't need it; most Telerik Blazor components require interactivity). Stays **static SSR**, not Server mode (phones on flaky networks; stateless rule). Server mode + Telerik are fine for the later admin site.
 
+## 2026-11-18: test takes marked "do not use"; statuses reset
+
+- **Production (Bob, 2026-11-18):** every taken survey marked `UseSurvey = 0` ("do not use": Project Tomorrow's preferred treatment, never delete), and district and school status 'A' reset for the new season (it had carried over from last season, which made the registration reports wrong). The test-row cleanup open item is closed.
+- `db/pre-golive-cleanup.sql` (deleted rows) is retired and removed; `db/mark-test-takes-do-not-use.sql` replaces it (preview, then mark, rolls back until changed to COMMIT).
+- **Local copy** mirrored: status A → U for Organizations and Registrations; takes marked UseSurvey 0 except West Northfield SD 31 (org 36116, 80 takes), kept counting so reports and tests have data.
+
 ## 2026-11-13 (Friday night): deploy and secrets changed
 
 - **Package `publish/update-2026-11-13` deployed by Bob** (adds Development surveys; off in production because `Survey__DevelopmentSurveys` is not set on the server). 39 tests pass.
@@ -78,7 +84,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 - **Staff decisions (via Bob, 2026-11-14/15) [DECIDED]:** survey link creation stays in the admin site for now (staff build the links and email them to districts); districts no longer retrieve/create links themselves; district sign-in and profile editing (profile and list of schools) belong to the results site, not the survey taker; branching is on hold.
 - **The shared question-settings contract above applies.** Do not build ranking, `max_selections`, or the per-column grid limit before launch; do keep the type lookup and the by-name optional settings so they can be added without rework. Do not guess column names; wait for the builder's schema.
 - **Ranking storage format is fixed [DECIDED direction]:** one row per ranked option, OptionValue = rank, no row for unranked options.
-- **Open items from the 2026-11-13 status report** still apply (link key and `speakup_surveytaker` password done 2026-11-13): set `stdoutLogEnabled="false"` on the server; review and run the test-row cleanup script (test organization 25669) after a backup; decide whether SIDstart, LookupBuilding and Register move over (last season's log: about 250, 500 and 210 entries); decide whether resuming only via the signed link is acceptable; test a Spanish survey before one is opened.
+- **Open items from the 2026-11-13 status report** still apply (link key and `speakup_surveytaker` password done 2026-11-13): set `stdoutLogEnabled="false"` on the server; decide whether SIDstart, LookupBuilding and Register move over (last season's log: about 250, 500 and 210 entries); decide whether resuming only via the signed link is acceptable; test a Spanish survey before one is opened.
 
 ## 2026-11-11: Development surveys (for SpeakupAdmin Survey Building; off until the cutover)
 
@@ -94,7 +100,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 - **2026-10-19: team review fix.** The team found question text half above the white question box. Cause: our CSS set `float: none` on the question legend, which undid Bootstrap's fix, so browsers drew the legend across the fieldset border. Fixed in app.css (legend floats, full width; next element clears). Checked at desktop and phone width, incl. a 3-line question and a grid. **Package `publish/update-2026-10-19`** deployed by Bob 2026-10-19. Same day: the "Speakup" app pool identity changed from AgileAccess (an Agile-Ed account) to ApplicationPoolIdentity, with Read & execute for `IIS AppPool\Speakup` on `F:\inetpub\Speakup` (isolation from Agile-Ed; SurveyTaker needs no account rights: SQL login in web.config, no file writes). Legacy Speakup4Schools still runs as AgileAccess (left alone). The unused "SpeakupAdmin" pool (0 apps) can be deleted.
 - **2026-10-19: "Other" rule (Speak Up team).** The Other text box shows only while Other is marked (CSS `:has`, no JavaScript); the server keeps Other text only when Other is marked (checkbox: alongside other ticks; radio: only when Other is the chosen answer, any other choice drops the text). Replaces the earlier "typed text counts as Other" rule. db/README.md updated; tests updated (36 pass); checked in the browser and in answersDaily. **Package `publish/update-2026-10-19-other`** deployed by Bob 2026-10-19.
   - **By Sat 10-24 (before Denver):** rotate the LinkKey and the SQL password; `stdoutLogEnabled="false"`.
-  - **Morning of 10-29, before announcing:** `db/pre-golive-cleanup.sql`, keeping the real districts.
+  - **Morning of 10-29, before announcing:** test-row cleanup, keeping the real districts. (Never ran; done 2026-11-18 by marking instead, see below.)
 - **Team text:** none received. The approved release can go live without it; text can follow as an update.
 - **Day before go-live (prepare beforehand):**
   - Script to preview, then delete, test `users_surveys` rows (keep the out-of-season district's).
