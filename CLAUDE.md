@@ -35,7 +35,7 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 
 - **Production (Bob, 2026-11-18):** every taken survey marked `UseSurvey = 0` ("do not use": Project Tomorrow's preferred treatment, never delete), and district and school status 'A' reset for the new season (it had carried over from last season, which made the registration reports wrong). The test-row cleanup open item is closed.
 - `db/pre-golive-cleanup.sql` (deleted rows) is retired and removed; `db/mark-test-takes-do-not-use.sql` replaces it (preview, then mark, rolls back until changed to COMMIT).
-- **Local copy** mirrored: status A → U for Organizations and Registrations; takes marked UseSurvey 0 except West Northfield SD 31 (org 36116, 80 takes), kept counting so reports and tests have data. On production West Northfield's takes are marked too (Bob, 2026-11-18: a special case before the new season; staff can ask to reactivate them with `UPDATE users_surveys SET UseSurvey = 1 WHERE Organization_Id = 36116`).
+- **Local copy** mirrored: status A → U for Organizations and Registrations; takes marked UseSurvey 0 except West Northfield SD 31 (org 36116, 80 takes), kept counting so reports and tests have data. On production West Northfield's takes were marked too, then **reinstated 2026-11-19 at Sam's request** (`UseSurvey = 1` for org 36116), so production and the local copy now match.
 
 ## 2026-11-13 (Friday night): deploy and secrets changed
 
