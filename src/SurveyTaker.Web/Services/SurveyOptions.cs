@@ -36,8 +36,6 @@ public sealed class SurveyOptions
     /// <summary>Legacy Web Forms site (https://speakup2026.tomorrow.org). Survey traffic is NOT sent there (Bob, 2026-10-08).</summary>
     public string LegacyBaseUrl { get; set; } = "";
 
-    /// <summary>Default survey deck for the survey-type and survey pickers (legacy Sites.DefaultDeck).</summary>
-    public string DefaultDeck { get; set; } = "SUACTIVE";
 
     /// <summary>
     /// Placeholder district and school that /Q/ quick-start surveys are recorded under (legacy QuickSurveyStart:

@@ -54,13 +54,23 @@ public class SpeakupDbTests
     }
 
     [Fact]
-    public async Task SurveyPickers_ReturnTypesAndSurveysForTheDistrict()
+    public async Task SurveyPicker_OffersEveryActiveSurvey_WithinStateTargeting()
     {
-        var types = await _db.GetSurveyTypesAsync(34245, "SUACTIVE");
-        Assert.Contains(types, t => t.SurveyType == "STUDENT");
-        var surveys = await _db.GetSurveyListAsync(34245, "STUDENT", "SUACTIVE");
-        Assert.NotEmpty(surveys);
-        Assert.All(surveys, s => Assert.Equal("STUDENT", s.SurveyType));
+        var bank = new SurveyBankDb(LocalDb.Connections);
+        await using var cn = new Microsoft.Data.SqlClient.SqlConnection(LocalDb.Options.SurveyBank);
+        var active = (await Dapper.SqlMapper.QueryAsync<(int Id, string Include)>(cn,
+            "SELECT survey_id, ISNULL(include, '') FROM surveys WHERE archive = 0")).ToList();
+        var forAll = active.Where(a => a.Include == "ALL").Select(a => a.Id).ToHashSet();
+        var kyOnly = active.Where(a => a.Include == "KY").Select(a => a.Id).ToHashSet();
+
+        var al = await bank.GetActiveSurveysAsync(34245, "AL");   // Lawrence County Schools (AL)
+        Assert.All(al, s => Assert.Contains(s.SurveyId, forAll));
+        Assert.Equal(forAll.Count, al.Count);                       // no Exclude set on any active survey locally
+        Assert.All(al, s => Assert.False(string.IsNullOrEmpty(s.SurveyTypeName)));
+
+        var ky = await bank.GetActiveSurveysAsync(36901, "KY");   // Jessamine County (KY)
+        Assert.Equal(forAll.Count + kyOnly.Count, ky.Count);
+        Assert.Superset(kyOnly, ky.Select(s => s.SurveyId).ToHashSet());
     }
 
     [Fact]

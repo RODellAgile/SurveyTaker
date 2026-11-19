@@ -63,19 +63,13 @@ public sealed class SchoolItem
     public string? RegistrantType { get; init; }
 }
 
-/// <summary>A survey type in the picker (GetSurveyTypesDist).</summary>
-public sealed class SurveyTypeItem
-{
-    public string SurveyType { get; init; } = "";
-    public string? SurveyTypeName { get; init; }
-}
-
-/// <summary>A survey in the picker (GetSurveyListByTypeDist).</summary>
+/// <summary>A survey in the picker (SurveyBankDb.GetActiveSurveysAsync).</summary>
 public sealed class SurveyListItem
 {
     public int SurveyId { get; init; }
     public string? Name { get; init; }
     public string? SurveyType { get; init; }
+    public string? SurveyTypeName { get; init; }
     public bool GroupSurvey { get; init; }
 }
 

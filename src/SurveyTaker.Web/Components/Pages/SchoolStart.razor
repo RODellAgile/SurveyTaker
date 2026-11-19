@@ -41,7 +41,7 @@ else if (_school is not null && _school.OrganizationId is int pickerOrg)
     <h1 class="h3 mb-1">@_school.RegistrantName</h1>
     <p class="text-body-secondary mb-4">@_district?.OrgName</p>
     @* Legacy school links hid group surveys from this list. *@
-    <SurveyPicker OrganizationId="pickerOrg" SelectedType="@Type" ExcludeGroupSurveys="true"
+    <SurveyPicker OrganizationId="pickerOrg" State="@(_district?.MailState ?? _school.MailState)" SelectedType="@Type" ExcludeGroupSurveys="true"
                   TypeUrl="TypeUrl" SurveyUrl="SurveyUrl" />
     <SiteFooter Full="true" />
 }

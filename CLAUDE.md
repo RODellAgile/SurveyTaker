@@ -31,6 +31,14 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 - Fix "Other" detection (starts-with, not exact match). Group surveys: `surveys.GroupSurvey = 1` → ask respondent count first (`UpdateK2GrpCnt`), each integer answer ≤ `k2grpcnt` server-side; the old 6/55/110/471 exact-sum check is deprecated (see db/README.md). English + Spanish via resource files. WCAG 2.2 AA, mobile-first, branding tokens per handoff §3.
 - UI – **[DECIDED 2026-10-08]**: Agile-Ed team uses Blazor Server + Telerik UI for Blazor + Bootstrap. SurveyTaker uses **Bootstrap + plain HTML form controls**, Project Tomorrow tokens layered on Bootstrap variables, **no Telerik** (survey inputs don't need it; most Telerik Blazor components require interactivity). Stays **static SSR**, not Server mode (phones on flaky networks; stateless rule). Server mode + Telerik are fine for the later admin site.
 
+## 2026-11-19: picker offers every active survey (Sam's answers to the staff questions)
+
+- **Survey picker (/S/ and /D/ general links) now offers every active survey** (`archive = 0`) within the survey's state/district targeting, instead of the SUACTIVE deck. Details in db/README.md. Same query as SpeakupAdmin's new survey links page, so staff links and the picker agree. `Survey:DefaultDeck` setting removed.
+- **District custom lists are off** (Bob, 2026-11-19: production `MarkedSurveys` truncated, `Organizations.SurveyDeckCode` cleared; local copy mirrored). A future per-district approach would be designed fresh.
+- **Package `publish/update-2026-11-19` built, NOT deployed. Deploy only after Sam has marked last season's surveys inactive**: the local copy has 78 active surveys (incl. California, Maine, Virginia, Cumberland Valley...), and every one would show in every district's picker. Check production first: `SELECT survey_type, survey_id, name FROM SurveyBank.dbo.surveys WHERE archive = 0 ORDER BY survey_type, name`.
+- Tests: 39 pass (picker test replaced: every active survey, KY-only surveys only in KY). Browser-checked locally: /D/ (Lawrence County, Hatton High) and /S/F4XD at desktop and phone width.
+- Local test data: Dallas County's survey-171 takes (org 34220) kept counting locally (UseSurvey 1) so SpeakupAdmin's report tests have data.
+
 ## 2026-11-18: test takes marked "do not use"; statuses reset
 
 - **Production (Bob, 2026-11-18):** every taken survey marked `UseSurvey = 0` ("do not use": Project Tomorrow's preferred treatment, never delete), and district and school status 'A' reset for the new season (it had carried over from last season, which made the registration reports wrong). The test-row cleanup open item is closed.

@@ -13,6 +13,31 @@ public sealed class SurveyBankDb(SqlConnections connections)
         return await cn.QuerySingleOrDefaultAsync<ActiveSurvey>(Proc("ChkSurveyId", new { surveyid = surveyId }, ct));
     }
 
+    /// <summary>
+    /// The survey picker's list (Sam, 2026-11-19): every active survey (archive = 0, the rule ChkSurveyId applies to a
+    /// direct link) within the survey's own state/district targeting (include/Exclude, the same LIKE matching as the
+    /// legacy GetSurveyListByTypeDist fallback). Replaces the default-deck procs; district custom lists are no longer
+    /// used. Keep identical to SpeakupAdmin's SurveyLinkStore.ActiveSurveysSql, so staff links match the picker.
+    /// </summary>
+    public const string ActiveSurveysSql = """
+        SELECT s.survey_id AS SurveyId, s.name AS Name, s.survey_type AS SurveyType, ISNULL(t.SurveyTypeName, s.survey_type) AS SurveyTypeName,
+               CAST(ISNULL(s.GroupSurvey, 0) AS bit) AS GroupSurvey
+        FROM surveys s
+        LEFT JOIN SurveyType t ON t.SurveyTypeCode = s.survey_type
+        WHERE s.archive = 0
+          AND (   (s.include = 'ALL' AND (s.Exclude IS NULL OR (s.Exclude NOT LIKE '%' + @state + '%' AND s.Exclude NOT LIKE '%' + @org + '%')))
+               OR (s.include <> 'ALL' AND (s.include LIKE '%' + @state + '%' OR s.include LIKE '%' + @org + '%')))
+        ORDER BY ISNULL(t.SortOrder, 99), ISNULL(t.SurveyTypeName, s.survey_type), s.sort_order, s.name
+        """;
+
+    /// <summary>Active surveys offered to a district in a state, in type then survey order.</summary>
+    public async Task<IReadOnlyList<SurveyListItem>> GetActiveSurveysAsync(int organizationId, string? state, CancellationToken ct = default)
+    {
+        await using var cn = await connections.OpenSurveyBankAsync(ct);
+        return (await cn.QueryAsync<SurveyListItem>(new CommandDefinition(ActiveSurveysSql,
+            new { state = string.IsNullOrWhiteSpace(state) ? "~" : state.Trim(), org = organizationId.ToString() }, cancellationToken: ct))).AsList();
+    }
+
     // ---- Development surveys (SpeakupAdmin's Survey Building; only after the cutover adds surveys.Status) ----
     // Plain SELECTs on surveys (SurveyTaker's login already reads it for the pickers). Callers check the
     // Survey:DevelopmentSurveys setting first: before the cutover the Status column doesn't exist.

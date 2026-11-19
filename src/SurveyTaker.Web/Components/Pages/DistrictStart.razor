@@ -42,7 +42,7 @@ else if (_district is not null && _school is not null && _activeSurvey is null)
     <PageTitle>Speak Up – @_school.RegistrantName</PageTitle>
     <h1 class="h3 mb-1">@_school.RegistrantName</h1>
     <p class="text-body-secondary mb-4">@_district.OrgName &middot; <a href="@($"D/{Code}")">change school</a></p>
-    <SurveyPicker OrganizationId="_district.OrganizationId" SelectedType="@Type" ExcludeGroupSurveys="false"
+    <SurveyPicker OrganizationId="_district.OrganizationId" State="@_district.MailState" SelectedType="@Type" ExcludeGroupSurveys="false"
                   TypeUrl="TypeUrl" SurveyUrl="SurveyUrl" />
     <SiteFooter Full="true" />
 }
