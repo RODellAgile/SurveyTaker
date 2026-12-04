@@ -1,15 +1,15 @@
-# SurveyTaker – Speak Up survey taker (.NET 10)
+﻿# SurveyTaker â€“ Speak Up survey taker (.NET 10)
 
-Phase 1 of migrating Speak Up off ASP.NET Web Forms. Replaces the respondent-facing survey pages; served at `Speakup.Tomorrow.Org`. Full background: [docs/handoff-2026-10-08.md](docs/handoff-2026-10-08.md). Corrections to the handoff from reading the actual DB: [db/README.md](db/README.md) — those win where they disagree.
+Phase 1 of migrating Speak Up off ASP.NET Web Forms. Replaces the respondent-facing survey pages; served at `Speakup.Tomorrow.Org`. Full background: [docs/handoff-2026-10-08.md](docs/handoff-2026-10-08.md). Corrections to the handoff from reading the actual DB: [db/README.md](db/README.md) â€” those win where they disagree.
 
 Legacy Web Forms app (live fallback, do not modify unless Bob asks): `C:\Users\rodel\source\repos\RODellAgile\speakup2026`. SurveyBank admin app: `..\SpeakupSurveyBank2024`.
 
 ## Layout
 
-- `src/SurveyTaker.Web` – Blazor Web App, **static server rendering only** (`--interactivity None`). Matches the Agile-Ed team's Blazor choice; no SignalR circuit, so it stays stateless.
-- `src/SurveyTaker.Data` – one thin Dapper wrapper per stored procedure (`Microsoft.Data.SqlClient`).
-- `tests/SurveyTaker.Tests` – xUnit.
-- `db/` – reference copies of the procs (not deployed). `docs/` – handoff and notes.
+- `src/SurveyTaker.Web` â€“ Blazor Web App, **static server rendering only** (`--interactivity None`). Matches the Agile-Ed team's Blazor choice; no SignalR circuit, so it stays stateless.
+- `src/SurveyTaker.Data` â€“ one thin Dapper wrapper per stored procedure (`Microsoft.Data.SqlClient`).
+- `tests/SurveyTaker.Tests` â€“ xUnit.
+- `db/` â€“ reference copies of the procs (not deployed). `docs/` â€“ handoff and notes.
 - `nuget.config` clears machine-wide feeds (Bob's machine has a dead Telerik v2 feed that breaks restore).
 
 Don't rewrite source files with Windows PowerShell 5.1 `Get-Content`/`Set-Content`: it reads UTF-8 without BOM as ANSI and garbles accented text (broke the Spanish strings once). Use the Edit tool.
@@ -25,11 +25,11 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 - **Stateless**: no session; every request rebuilds from the DB via taken-survey ID (TSI). One form POST per page. Azure-ready: config/env settings, no local disk writes, no Windows-only APIs.
 - **Same stored procedures, same parameters**; no schema changes, no EF Core. Rows written must be indistinguishable from the legacy app's.
 - **No secrets in git.** Local dev uses Windows auth (no password). Production connection strings come from environment/user-secrets, never appsettings.json.
-- **Never point at production** SQL (`DBEINFOPT\SQL2019` / 10.0.8.23). Local DBs: `Speakup2026_2027`, `Speakup2025_2026` (last season, full data — good for comparisons), `SurveyBank`, `Institution` (pending restore).
+- **Never point at production** SQL (`DBEINFOPT\SQL2019` / 10.0.8.23). Local DBs: `Speakup2026_2027`, `Speakup2025_2026` (last season, full data â€” good for comparisons), `SurveyBank`, `Institution` (pending restore).
 - Season values live in config (`Season:SurveyYear`, `Season:TextYear`).
 - One top-level question per page (a grid counts as one); honor stored `quesperpage` on restart for surveys started by the old app.
-- Fix "Other" detection (starts-with, not exact match). Group surveys: `surveys.GroupSurvey = 1` → ask respondent count first (`UpdateK2GrpCnt`), each integer answer ≤ `k2grpcnt` server-side; the old 6/55/110/471 exact-sum check is deprecated (see db/README.md). English + Spanish via resource files. WCAG 2.2 AA, mobile-first, branding tokens per handoff §3.
-- UI – **[DECIDED 2026-10-08]**: Agile-Ed team uses Blazor Server + Telerik UI for Blazor + Bootstrap. SurveyTaker uses **Bootstrap + plain HTML form controls**, Project Tomorrow tokens layered on Bootstrap variables, **no Telerik** (survey inputs don't need it; most Telerik Blazor components require interactivity). Stays **static SSR**, not Server mode (phones on flaky networks; stateless rule). Server mode + Telerik are fine for the later admin site.
+- Fix "Other" detection (starts-with, not exact match). Group surveys: `surveys.GroupSurvey = 1` â†’ ask respondent count first (`UpdateK2GrpCnt`), each integer answer â‰¤ `k2grpcnt` server-side; the old 6/55/110/471 exact-sum check is deprecated (see db/README.md). English + Spanish via resource files. WCAG 2.2 AA, mobile-first, branding tokens per handoff Â§3.
+- UI â€“ **[DECIDED 2026-10-08]**: Agile-Ed team uses Blazor Server + Telerik UI for Blazor + Bootstrap. SurveyTaker uses **Bootstrap + plain HTML form controls**, Project Tomorrow tokens layered on Bootstrap variables, **no Telerik** (survey inputs don't need it; most Telerik Blazor components require interactivity). Stays **static SSR**, not Server mode (phones on flaky networks; stateless rule). Server mode + Telerik are fine for the later admin site.
 
 ## 2026-11-19: picker offers every active survey (Sam's answers to the staff questions)
 
@@ -37,14 +37,14 @@ Build/test: `dotnet build SurveyTaker.slnx`, `dotnet test SurveyTaker.slnx`. Run
 - **District custom lists are off** (Bob, 2026-11-19: production `MarkedSurveys` truncated, `Organizations.SurveyDeckCode` cleared; local copy mirrored). A future per-district approach would be designed fresh.
 - **Package `publish/update-2026-11-19` built, NOT deployed. Deploy only after Sam has marked last season's surveys inactive**: the local copy has 78 active surveys (incl. California, Maine, Virginia, Cumberland Valley...), and every one would show in every district's picker. Check production first: `SELECT survey_type, survey_id, name FROM SurveyBank.dbo.surveys WHERE archive = 0 ORDER BY survey_type, name`.
 - Tests: 39 pass (picker test replaced: every active survey, KY-only surveys only in KY). Browser-checked locally: /D/ (Lawrence County, Hatton High) and /S/F4XD at desktop and phone width.
-- **2026-12-04: intro question count fix** (Sam: intro said 57, pages said "Question 1 of 21"). The intro showed `surveys.total_questions`, which SpeakupAdmin sets to the number of SurveyQuestions rows (every grid row counts). Intro now shows the page count, same as "Question 1 of N". On main, and on branch `hotfix/intro-count` (= the deployed 11-13 build + this fix, **without** the survey picker). **Package `publish/update-2026-12-04`** is built from that branch, not deployed yet. If the picker package is deployed later, it already has this fix (it's on main): rebuild `update-2026-11-19` from main first.
+- **2026-12-04: intro question count fix** (Sam: intro said 57, pages said "Question 1 of 21"). The intro showed `surveys.total_questions`, which SpeakupAdmin sets to the number of SurveyQuestions rows (every grid row counts). Intro now shows the page count, same as "Question 1 of N". On main, and on branch `hotfix/intro-count` (= the deployed 11-13 build + this fix, **without** the survey picker). **Package `publish/update-2026-12-04`** is built from that branch; **deployed by Bob 2026-12-04** (Sam checking). If the picker package is deployed later, it already has this fix (it's on main): rebuild `update-2026-11-19` from main first.
 - Local test data: Dallas County's survey-171 takes (org 34220) kept counting locally (UseSurvey 1) so SpeakupAdmin's report tests have data.
 
 ## 2026-11-18: test takes marked "do not use"; statuses reset
 
 - **Production (Bob, 2026-11-18):** every taken survey marked `UseSurvey = 0` ("do not use": Project Tomorrow's preferred treatment, never delete), and district and school status 'A' reset for the new season (it had carried over from last season, which made the registration reports wrong). The test-row cleanup open item is closed.
 - `db/pre-golive-cleanup.sql` (deleted rows) is retired and removed; `db/mark-test-takes-do-not-use.sql` replaces it (preview, then mark, rolls back until changed to COMMIT).
-- **Local copy** mirrored: status A → U for Organizations and Registrations; takes marked UseSurvey 0 except West Northfield SD 31 (org 36116, 80 takes), kept counting so reports and tests have data. On production West Northfield's takes were marked too, then **reinstated 2026-11-19 at Sam's request** (`UseSurvey = 1` for org 36116), so production and the local copy now match.
+- **Local copy** mirrored: status A â†’ U for Organizations and Registrations; takes marked UseSurvey 0 except West Northfield SD 31 (org 36116, 80 takes), kept counting so reports and tests have data. On production West Northfield's takes were marked too, then **reinstated 2026-11-19 at Sam's request** (`UseSurvey = 1` for org 36116), so production and the local copy now match.
 
 ## 2026-11-13 (Friday night): deploy and secrets changed
 
@@ -74,7 +74,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 
 **[PROPOSED] How settings reach the survey taker.** Through the existing `GetSurveyToTake` result set (SurveyBank), read **by column name**; an absent column or NULL means the default (not required, no limit). Adding the column and updating the proc then switches the feature on with no survey-taker code change. **[OPEN]** Where the setting lives: `SurveyQuestions` vs `QuestionBank` (Bob thinks `SurveyQuestions`, uncertain), and the exact column names.
 
-**[PROPOSED] Survey taker design.** Question types resolve through one lookup (type → renderer + saver), so ranking is one added entry. Limits are enforced in the browser **and** on the server. An unsupported type must fail safely (clear log entry and a plain message), never a blank page or crash. `verticalgrid` is still unimplemented (no active questions; the old app would crash).
+**[PROPOSED] Survey taker design.** Question types resolve through one lookup (type â†’ renderer + saver), so ranking is one added entry. Limits are enforced in the browser **and** on the server. An unsupported type must fail safely (clear log entry and a plain message), never a blank page or crash. `verticalgrid` is still unimplemented (no active questions; the old app would crash).
 
 **[PROPOSED] Release order.** The survey taker supports a setting **before** the builder lets staff enable it. Order of delivery after launch: `required`, then `max_selections`, then the per-column grid limit, then ranking.
 
@@ -86,7 +86,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 5. For ranking, must all ranks be filled, or may people rank fewer or skip?
 6. How should ranking results appear in reports?
 
-**Ranking results (reporting comes later; capture the data first) [DECIDED].** Bob expects a **weighted average ranking**, with frequency of response counting toward the weight. [PROPOSED] scoring from the stored rows: points = (rank_count − rank + 1) for each ranked option, 0 if unranked; report the total points, points divided by all respondents, the number of respondents who ranked the option first / second / third, and the share who put it in their top N. Ranking UI should be tap-to-rank or dropdown based (not drag-and-drop only) so it works on phones and with keyboards.
+**Ranking results (reporting comes later; capture the data first) [DECIDED].** Bob expects a **weighted average ranking**, with frequency of response counting toward the weight. [PROPOSED] scoring from the stored rows: points = (rank_count âˆ’ rank + 1) for each ranked option, 0 if unranked; report the total points, points divided by all respondents, the number of respondents who ranked the option first / second / third, and the share who put it in their top N. Ranking UI should be tap-to-rank or dropdown based (not drag-and-drop only) so it works on phones and with keyboards.
 
 ### SurveyTaker decisions
 
@@ -105,7 +105,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 
 ## 2026-10-18
 
-- **Go-live: Bob proposed Thursday 2026-10-29** (email to the team 10-18). The team asked for 10-27; Bob declined (he is in Denver Oct 25–28). Waiting on their confirmation.
+- **Go-live: Bob proposed Thursday 2026-10-29** (email to the team 10-18). The team asked for 10-27; Bob declined (he is in Denver Oct 25â€“28). Waiting on their confirmation.
 - **2026-10-19: team review fix.** The team found question text half above the white question box. Cause: our CSS set `float: none` on the question legend, which undid Bootstrap's fix, so browsers drew the legend across the fieldset border. Fixed in app.css (legend floats, full width; next element clears). Checked at desktop and phone width, incl. a 3-line question and a grid. **Package `publish/update-2026-10-19`** deployed by Bob 2026-10-19. Same day: the "Speakup" app pool identity changed from AgileAccess (an Agile-Ed account) to ApplicationPoolIdentity, with Read & execute for `IIS AppPool\Speakup` on `F:\inetpub\Speakup` (isolation from Agile-Ed; SurveyTaker needs no account rights: SQL login in web.config, no file writes). Legacy Speakup4Schools still runs as AgileAccess (left alone). The unused "SpeakupAdmin" pool (0 apps) can be deleted.
 - **2026-10-19: "Other" rule (Speak Up team).** The Other text box shows only while Other is marked (CSS `:has`, no JavaScript); the server keeps Other text only when Other is marked (checkbox: alongside other ticks; radio: only when Other is the chosen answer, any other choice drops the text). Replaces the earlier "typed text counts as Other" rule. db/README.md updated; tests updated (36 pass); checked in the browser and in answersDaily. **Package `publish/update-2026-10-19-other`** deployed by Bob 2026-10-19.
   - **By Sat 10-24 (before Denver):** rotate the LinkKey and the SQL password; `stdoutLogEnabled="false"`.
@@ -142,7 +142,7 @@ The survey bank (question and survey builder) now lives in **SpeakupAdmin**, so 
 
 ## Status (2026-10-08, evening)
 
-- Working: /S/{school}/{survey} and /S/{school} (type and survey pickers), /D/{district}[/{survey}] (school picker, then pickers, then confirm) → intro → group count → one question per page (7 active types, Other fix, Back/resume, real progress) → completion. 32 tests pass. Click-throughs passed: survey 578 (/S/), group survey 174 (583), and /D/ under the restricted login (586).
+- Working: /S/{school}/{survey} and /S/{school} (type and survey pickers), /D/{district}[/{survey}] (school picker, then pickers, then confirm) â†’ intro â†’ group count â†’ one question per page (7 active types, Other fix, Back/resume, real progress) â†’ completion. 32 tests pass. Click-throughs passed: survey 578 (/S/), group survey 174 (583), and /D/ under the restricted login (586).
 - Spanish: no active STUSPAN/FAMSPAN surveys in 2026-27 (all archived). Ask Michelle whether one is planned.
 - Data: SurveyBank survey titles still say "Speakup 2025" (shown as the page heading). Staff to update.
 - /Q/{survey} quick start built (placeholder org 73021 / school 252487, one question per page, maintenance check only, as in legacy). **Change from legacy:** a Start button creates the survey instead of the page load (2025-26 had 17,490 quick starts but 590 completions, which looks like link previews and bots creating rows). Bob to confirm. Also logs EntryPoint 'QUICKSTART'.
