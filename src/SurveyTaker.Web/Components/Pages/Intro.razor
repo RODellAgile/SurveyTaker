@@ -17,7 +17,9 @@ else if (Ctx is not null)
             @* Intro text is staff-authored HTML from SurveyBank (rendered as HTML in the legacy app too). *@
             <div class="intro-text mb-3">@((MarkupString)Ctx.Survey.Intro)</div>
         }
-        <p>@string.Format(T("QuestionCount"), Ctx.Survey.TotalQuestions ?? Ctx.TotalQuestionRows)</p>
+        @* Same count as "Question 1 of N" on the question pages (one question per page). surveys.total_questions counts
+           every grid row, so a survey with grids showed 57 here and 21 on the pages (Sam, 2026-12-04). *@
+        <p>@string.Format(T("QuestionCount"), Ctx.TotalPages)</p>
 
         <form method="post" @formname="intro" @onsubmit="NextAsync">
             <AntiforgeryToken />
