@@ -77,8 +77,9 @@ else if (Ctx is not null)
         _page = Ctx.CurrentPage;
         if (!HttpMethods.IsPost(HttpContext.Request.Method))
         {
-            _items = Ctx.ItemsOnPage(_page);
-            _values = (await Speakup.RetrievePartialSurveyAsync(Ctx.TakenSurveyId)).ToLookup(a => a.QuestionId);
+            var saved = await Speakup.RetrievePartialSurveyAsync(Ctx.TakenSurveyId);
+            _items = Ctx.ItemsOnPage(_page, saved);
+            _values = saved.ToLookup(a => a.QuestionId);
         }
     }
 
@@ -90,7 +91,8 @@ else if (Ctx is not null)
 
         // Save the page the respondent was looking at (it may differ from the stored page after browser Back).
         _page = int.TryParse(form["Page"], out var p) ? Math.Clamp(p, 1, Ctx.TotalPages) : Ctx.CurrentPage;
-        _items = Ctx.ItemsOnPage(_page);
+        // Forked questions: the version shown depends on saved answers, so read them (only when the survey has forks).
+        _items = Ctx.ItemsOnPage(_page, Ctx.Definition.Forks.Count > 0 ? await Speakup.RetrievePartialSurveyAsync(Ctx.TakenSurveyId) : null);
 
         var result = AnswerForm.Read(Ctx, _items, name => form[name].ToArray()!, enforceRequired: !back);
         if (result.Errors.Count > 0)
@@ -104,6 +106,15 @@ else if (Ctx is not null)
         var tsi = Ctx.TakenSurveyId;
         var questionIds = _items.SelectMany(i => i.Rows).Select(q => q.QuestionId).ToList();
         await Speakup.SaveQuestionAnswersAsync(tsi, questionIds, result.Answers);
+
+        // A changed deciding answer can switch a later forked position to another version: clear the answer saved for
+        // the version no longer shown, as for any changed answer (Sam's storyboard, case 11; Bob 2026-12-07).
+        if (Ctx.DecidesFork(_items))
+        {
+            var stale = SurveyRules.StaleVersionAnswers(Ctx.Definition, await Speakup.RetrievePartialSurveyAsync(tsi)).ToList();
+            if (stale.Count > 0)
+                await Speakup.SaveQuestionAnswersAsync(tsi, stale, []);
+        }
 
         if (back)
         {

@@ -127,7 +127,29 @@ public sealed class SurveyOption
     public int? OptionSort { get; init; }
 }
 
-public sealed record SurveyDefinition(IReadOnlyList<SurveyQuestion> Questions, IReadOnlyList<SurveyOption> Options);
+public sealed record SurveyDefinition(IReadOnlyList<SurveyQuestion> Questions, IReadOnlyList<SurveyOption> Options)
+{
+    /// <summary>Forked positions (GetSurveyForks), keyed by the default version's question id. Empty for most surveys.</summary>
+    public IReadOnlyDictionary<int, SurveyFork> Forks { get; init; } = new Dictionary<int, SurveyFork>();
+    /// <summary>The alternative versions' question rows (not in <see cref="Questions"/>), by question id.</summary>
+    public IReadOnlyDictionary<int, SurveyQuestion> Alternatives { get; init; } = new Dictionary<int, SurveyQuestion>();
+}
+
+/// <summary>One line of a fork's rule: if the deciding question's answer includes any of these choices, show this version.</summary>
+public sealed record ForkLine(int ShowQuestionId, IReadOnlySet<int> OptionIds);
+
+/// <summary>
+/// A forked position (SpeakupAdmin "Show a different version based on an earlier answer"; Sam's storyboard, Bob 2026-12-07):
+/// the default version is the question in the survey; lines are checked in order and the first match wins.
+/// </summary>
+public sealed record SurveyFork(int DefaultQuestionId, int WhenQuestionId, IReadOnlyList<ForkLine> Lines)
+{
+    /// <summary>Every version this position can show (the default first).</summary>
+    public IEnumerable<int> Members => Lines.Select(l => l.ShowQuestionId).Prepend(DefaultQuestionId).Distinct();
+}
+
+/// <summary>A row of GetSurveyForks' first result set.</summary>
+public sealed record ForkRuleRow(int ForkId, int DefaultQuestionId, int WhenQuestionId, int RuleOrder, int ShowQuestionId, int OptionId);
 
 /// <summary>Row from Speakup.dbo.users_surveys (GetRestartInfo).</summary>
 public sealed class TakenSurvey

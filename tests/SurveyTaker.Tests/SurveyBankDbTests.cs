@@ -32,6 +32,17 @@ public class SurveyBankDbTests
     }
 
     [Fact]
+    public async Task GetSurveyWithForks_SurveyWithoutForks_IsTheSameAsGetSurveyToTake()
+    {
+        var plain = await _db.GetSurveyToTakeAsync(169);
+        var withForks = await _db.GetSurveyWithForksAsync(169);
+        Assert.Equal(plain.Questions.Count, withForks.Questions.Count);
+        Assert.Equal(plain.Options.Count, withForks.Options.Count);
+        Assert.Empty(withForks.Forks);
+        Assert.Empty(withForks.Alternatives);
+    }
+
+    [Fact]
     public async Task GetSurveyToTake_ReturnsQuestionsAndTheirOptions()
     {
         var def = await _db.GetSurveyToTakeAsync(169);

@@ -77,6 +77,45 @@ public sealed class SurveyBankDb(SqlConnections connections)
         return new SurveyDefinition(questions, options);
     }
 
+    /// <summary>
+    /// GetSurveyToTake plus GetSurveyForks (forked questions): the survey's questions, its forks, and the alternative
+    /// versions with their options. Before db/surveybank-forks.sql has run on a server the procedure doesn't exist,
+    /// and the survey simply has no forks.
+    /// </summary>
+    public async Task<SurveyDefinition> GetSurveyWithForksAsync(int surveyId, CancellationToken ct = default)
+    {
+        var definition = await GetSurveyToTakeAsync(surveyId, ct);
+        await using var cn = await connections.OpenSurveyBankAsync(ct);
+        List<ForkRuleRow> rules;
+        List<SurveyQuestion> alternatives;
+        List<SurveyOption> altOptions;
+        try
+        {
+            await using var grid = await cn.QueryMultipleAsync(Proc("GetSurveyForks", new { survey = surveyId }, ct));
+            rules = (await grid.ReadAsync<ForkRuleRow>()).AsList();
+            alternatives = (await grid.ReadAsync<SurveyQuestion>()).AsList();
+            altOptions = (await grid.ReadAsync<SurveyOption>()).AsList();
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 2812)   // procedure not there yet
+        {
+            return definition;
+        }
+        if (rules.Count == 0) return definition;
+
+        var inSurvey = definition.Questions.Select(q => q.QuestionId).ToHashSet();
+        var forks = rules.GroupBy(r => (r.ForkId, r.DefaultQuestionId, r.WhenQuestionId))
+            .Where(g => inSurvey.Contains(g.Key.DefaultQuestionId))
+            .Select(g => new SurveyFork(g.Key.DefaultQuestionId, g.Key.WhenQuestionId,
+                g.GroupBy(r => (r.RuleOrder, r.ShowQuestionId)).OrderBy(l => l.Key.RuleOrder)
+                    .Select(l => new ForkLine(l.Key.ShowQuestionId, l.Select(r => r.OptionId).ToHashSet())).ToList()))
+            .ToDictionary(f => f.DefaultQuestionId);
+        return new SurveyDefinition(definition.Questions, [.. definition.Options, .. altOptions])
+        {
+            Forks = forks,
+            Alternatives = alternatives.ToDictionary(q => q.QuestionId),
+        };
+    }
+
     private static CommandDefinition Proc(string name, object args, CancellationToken ct) =>
         new(name, args, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 }

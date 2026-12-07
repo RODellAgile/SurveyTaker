@@ -38,6 +38,33 @@ public static class SurveyRules
     public static int QuestionsBeforePage(int[] pages, int page) => pages.Count(p => p < page);
 
     /// <summary>
+    /// Which version a forked position shows, from the saved answer to the deciding question: the first line whose
+    /// choices include any of the chosen ones; otherwise (no match, or not answered) the default version
+    /// (Bob, 2026-12-07: "otherwise" covers an unanswered deciding question).
+    /// </summary>
+    public static int PickVersion(SurveyFork fork, IEnumerable<int> chosenOptionIds)
+    {
+        var chosen = chosenOptionIds.ToHashSet();
+        return fork.Lines.FirstOrDefault(l => l.OptionIds.Overlaps(chosen))?.ShowQuestionId ?? fork.DefaultQuestionId;
+    }
+
+    /// <summary>
+    /// After answers change: answers saved for versions of a forked position that the rule no longer picks (the
+    /// respondent went Back and changed the deciding answer). These are cleared, as for any changed answer (Sam's test
+    /// case 11; Bob 2026-12-07).
+    /// </summary>
+    public static IEnumerable<int> StaleVersionAnswers(SurveyDefinition definition, IReadOnlyCollection<Answer> answers)
+    {
+        var answered = answers.Select(a => a.QuestionId).ToHashSet();
+        foreach (var fork in definition.Forks.Values)
+        {
+            var shown = PickVersion(fork, answers.Where(a => a.QuestionId == fork.WhenQuestionId && a.OptionId is not null).Select(a => a.OptionId!.Value));
+            foreach (var other in fork.Members.Where(id => id != shown && answered.Contains(id)))
+                yield return other;
+        }
+    }
+
+    /// <summary>
     /// The "Other" option of a question, matched as in the legacy interim fix (commit a994e51, 2026-09-27):
     /// option text, trimmed and upper-cased, starts with OTHER or OTR. Options are scanned in proc order and the
     /// last match wins. Null when no option matches.
