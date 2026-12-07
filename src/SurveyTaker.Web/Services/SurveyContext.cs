@@ -34,13 +34,38 @@ public sealed class SurveyContext
 
     public IEnumerable<SurveyOption> OptionsFor(int questionId) => OptionsByQuestion[questionId];
 
-    /// <summary>Items on a page, grids grouped, in survey order.</summary>
-    public IReadOnlyList<PageItem> ItemsOnPage(int page) =>
-        Definition.Questions
+    /// <summary>
+    /// Items on a page, grids grouped, in survey order. A forked position shows the version its rule picks from the
+    /// saved answer to the deciding question (<paramref name="answers"/>: the take's saved answers).
+    /// </summary>
+    public IReadOnlyList<PageItem> ItemsOnPage(int page, IEnumerable<Answer>? answers = null)
+    {
+        var saved = answers?.ToList() ?? [];
+        return Definition.Questions
             .Where((_, i) => Pages[i] == page)
+            .Select(q => VersionShown(q, saved))
             .GroupBy(q => q.QuestionSort)
             .Select(g => new PageItem { QuestionSort = g.Key, Rows = g.ToList() })
             .ToList();
+    }
+
+    /// <summary>The question to show in this position: itself, or for a forked position the version the rule picks.</summary>
+    private SurveyQuestion VersionShown(SurveyQuestion q, IReadOnlyList<Answer> answers)
+    {
+        if (!Definition.Forks.TryGetValue(q.QuestionId, out var fork))
+            return q;
+        var chosen = SurveyRules.PickVersion(fork,
+            answers.Where(a => a.QuestionId == fork.WhenQuestionId && a.OptionId is not null).Select(a => a.OptionId!.Value));
+        return Definition.Alternatives.GetValueOrDefault(chosen) ?? q;
+    }
+
+    /// <summary>True when the page holds a question that decides which version a later position shows.</summary>
+    public bool DecidesFork(IEnumerable<PageItem> items)
+    {
+        if (Definition.Forks.Count == 0) return false;
+        var deciding = Definition.Forks.Values.Select(f => f.WhenQuestionId).ToHashSet();
+        return items.SelectMany(i => i.Rows).Any(q => deciding.Contains(q.QuestionId));
+    }
 }
 
 /// <summary>Loads a <see cref="SurveyContext"/>. Survey definitions are cached briefly; answers and progress never are.</summary>
@@ -62,7 +87,7 @@ public sealed class SurveyLoader(SpeakupDb speakup, SurveyBankDb surveyBank, IMe
         var definition = await cache.GetOrCreateAsync(("def", surveyId), e =>
         {
             e.AbsoluteExpirationRelativeToNow = DefinitionLifetime;
-            return surveyBank.GetSurveyToTakeAsync(surveyId, ct);
+            return surveyBank.GetSurveyWithForksAsync(surveyId, ct);
         });
         if (survey is null || definition is null)
             return null;
